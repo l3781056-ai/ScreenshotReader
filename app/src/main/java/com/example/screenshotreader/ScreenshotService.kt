@@ -186,7 +186,7 @@ class ScreenshotService : Service() {
     }
 
     private fun buildNotification(content: String) = NotificationCompat.Builder(this, CHANNEL_ID)
-        .setContentTitle("截圖自動朗讀運行中")
+        .setContentTitle("浩川朗讀運行中")
         .setContentText(content)
         .setSmallIcon(android.R.drawable.ic_btn_speak_now)
         .setOngoing(true)

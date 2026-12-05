@@ -78,6 +78,11 @@ class MainActivity : AppCompatActivity() {
                         .build()
                 )
                 ttsReady = true
+                val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
+                if (!prefs.getBoolean("welcomed", false)) {
+                    prefs.edit().putBoolean("welcomed", true).apply()
+                    tts?.speak("歡迎使用浩川朗讀", TextToSpeech.QUEUE_FLUSH, null, "welcome_msg")
+                }
             } else {
                 Toast.makeText(this, "語音引擎初始化失敗 ($status)", Toast.LENGTH_LONG).show()
             }
