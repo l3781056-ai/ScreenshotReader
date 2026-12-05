@@ -128,7 +128,7 @@ class MainActivity : AppCompatActivity() {
         val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
         recognizer.process(image)
             .addOnSuccessListener { result ->
-                val text = TextSortHelper.formatText(result, image.height)
+                val text = result.text.trim()
                 if (text.isNotEmpty()) {
                     tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "manual_read")
                 } else {
