@@ -24,6 +24,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
     private lateinit var btnToggle: Button
     private var tts: TextToSpeech? = null
+    private var ttsReady = false
     private var isServiceRunning = false
 
     private val permissionLauncher = registerForActivityResult(
@@ -54,13 +55,19 @@ class MainActivity : AppCompatActivity() {
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.TRADITIONAL_CHINESE
+                val res = tts?.setLanguage(Locale.TRADITIONAL_CHINESE)
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts?.language = Locale.getDefault()
+                }
                 tts?.setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
                 )
+                ttsReady = true
+            } else {
+                Toast.makeText(this, "語音引擎初始化失敗 ($status)", Toast.LENGTH_LONG).show()
             }
         }
 
@@ -123,19 +130,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun speakText(text: String) {
+        if (!ttsReady) {
+            Toast.makeText(this, "語音引擎尚未就緒，請稍候再試", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val chunks = text.chunked(3500)
+        chunks.forEachIndexed { index, chunk ->
+            val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            val ret = tts?.speak(chunk, mode, null, "manual_$index")
+            if (ret == TextToSpeech.ERROR) {
+                Toast.makeText(this, "語音播放失敗", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun recognizeAndSpeak(uri: Uri) {
+        tvStatus.text = "狀態：正在辨識圖片..."
         val image = InputImage.fromFilePath(this, uri)
         val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
         recognizer.process(image)
             .addOnSuccessListener { result ->
                 val text = TextSortHelper.formatText(result, image.height)
                 if (text.isNotEmpty()) {
-                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "manual_read")
+                    tvStatus.text = "辨識成功（${text.length}字）：\n${text.take(80)}"
+                    speakText(text)
                 } else {
-                    tts?.speak("這張圖片裡沒有偵測到文字", TextToSpeech.QUEUE_FLUSH, null, "manual_empty")
+                    tvStatus.text = "狀態：這張圖片裡沒有偵測到文字"
+                    speakText("這張圖片裡沒有偵測到文字")
                 }
             }
             .addOnFailureListener {
+                tvStatus.text = "圖片辨識失敗：${it.message}"
                 Toast.makeText(this, "圖片辨識失敗：${it.message}", Toast.LENGTH_SHORT).show()
             }
     }

@@ -33,7 +33,10 @@ class ScreenshotService : Service() {
     }
 
     private var tts: TextToSpeech? = null
+    private var ttsReady = false
     private var observer: ContentObserver? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var checkRunnable: Runnable? = null
     private val recognizer by lazy {
         TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
     }
@@ -52,17 +55,21 @@ class ScreenshotService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        startForeground(NOTIF_ID, buildNotification())
+        startForeground(NOTIF_ID, buildNotification("截圖後將自動辨識並唸出畫面文字"))
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.TRADITIONAL_CHINESE
+                val res = tts?.setLanguage(Locale.TRADITIONAL_CHINESE)
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts?.language = Locale.getDefault()
+                }
                 tts?.setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
                 )
+                ttsReady = true
             }
         }
 
@@ -76,10 +83,10 @@ class ScreenshotService : Service() {
             registerReceiver(controlReceiver, filter)
         }
 
-        observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
                 super.onChange(selfChange, uri)
-                Handler(Looper.getMainLooper()).postDelayed({ checkLatestScreenshot() }, 500)
+                scheduleCheck(800, 6)
             }
         }
         contentResolver.registerContentObserver(
@@ -89,7 +96,13 @@ class ScreenshotService : Service() {
         )
     }
 
-    private fun checkLatestScreenshot() {
+    private fun scheduleCheck(delayMs: Long, retriesLeft: Int) {
+        checkRunnable?.let { handler.removeCallbacks(it) }
+        checkRunnable = Runnable { checkLatestScreenshot(retriesLeft) }
+        handler.postDelayed(checkRunnable!!, delayMs)
+    }
+
+    private fun checkLatestScreenshot(retriesLeft: Int) {
         val projection = mutableListOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DATE_ADDED,
@@ -121,15 +134,19 @@ class ScreenshotService : Service() {
                 cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.IS_PENDING))
             } else 0
 
-            val nowSec = System.currentTimeMillis() / 1000
-            if (isPending != 0) return
-            if (nowSec - dateAdded > 10) return
-            if (id == lastProcessedId) return
-            if (System.currentTimeMillis() - lastProcessedTime < 2500) return
-
             val isScreenshot = dataPath.contains("Screenshot", ignoreCase = true) ||
                 relPath.contains("Screenshot", ignoreCase = true)
             if (!isScreenshot) return
+
+            if (isPending != 0) {
+                if (retriesLeft > 0) scheduleCheck(1000, retriesLeft - 1)
+                return
+            }
+
+            val nowSec = System.currentTimeMillis() / 1000
+            if (nowSec - dateAdded > 20) return
+            if (id == lastProcessedId) return
+            if (System.currentTimeMillis() - lastProcessedTime < 2500) return
 
             lastProcessedId = id
             lastProcessedTime = System.currentTimeMillis()
@@ -148,8 +165,11 @@ class ScreenshotService : Service() {
             recognizer.process(image)
                 .addOnSuccessListener { result ->
                     val text = TextSortHelper.formatText(result, image.height)
-                    if (text.isNotEmpty()) {
-                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ss_${System.currentTimeMillis()}")
+                    if (text.isNotEmpty() && ttsReady) {
+                        text.chunked(3500).forEachIndexed { index, chunk ->
+                            val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                            tts?.speak(chunk, mode, null, "ss_${System.currentTimeMillis()}_$index")
+                        }
                     }
                 }
         } catch (_: Exception) {
@@ -165,9 +185,9 @@ class ScreenshotService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    private fun buildNotification() = NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun buildNotification(content: String) = NotificationCompat.Builder(this, CHANNEL_ID)
         .setContentTitle("截圖自動朗讀運行中")
-        .setContentText("截圖後將自動辨識並唸出畫面文字")
+        .setContentText(content)
         .setSmallIcon(android.R.drawable.ic_btn_speak_now)
         .setOngoing(true)
         .addAction(
@@ -191,6 +211,7 @@ class ScreenshotService : Service() {
         .build()
 
     override fun onDestroy() {
+        checkRunnable?.let { handler.removeCallbacks(it) }
         observer?.let { contentResolver.unregisterContentObserver(it) }
         try { unregisterReceiver(controlReceiver) } catch (_: Exception) {}
         tts?.shutdown()
