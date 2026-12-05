@@ -65,13 +65,18 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            val intent = Intent(this, FloatingReaderService::class.java).apply {
-                putExtra(FloatingReaderService.EXTRA_RESULT_CODE, result.resultCode)
-                putExtra(FloatingReaderService.EXTRA_DATA, result.data)
+            try {
+                val intent = Intent(this, FloatingReaderService::class.java).apply {
+                    putExtra(FloatingReaderService.EXTRA_RESULT_CODE, result.resultCode)
+                    putExtra(FloatingReaderService.EXTRA_DATA, result.data)
+                }
+                ContextCompat.startForegroundService(this, intent)
+                tvStatus.text = "狀態：懸浮「框讀」按鈕已啟動（若看不到請檢查小米「其他權限→顯示懸浮窗」）"
+            } catch (e: Exception) {
+                tvStatus.text = "啟動懸浮服務失敗：${e.message}"
             }
-            ContextCompat.startForegroundService(this, intent)
-            tvStatus.text = "狀態：懸浮「框讀」按鈕已啟動"
         } else {
+            tvStatus.text = "狀態：未授權螢幕擷取 (code=${result.resultCode})"
             Toast.makeText(this, "未授權螢幕擷取，無法啟動懸浮窗選", Toast.LENGTH_SHORT).show()
         }
     }
@@ -158,6 +163,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startFloatingFlow() {
         if (!Settings.canDrawOverlays(this)) {
+            tvStatus.text = "狀態：缺少懸浮視窗權限，正在前往設定..."
             Toast.makeText(this, "請先開啟「顯示在其他應用程式上層」權限", Toast.LENGTH_LONG).show()
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -169,15 +175,21 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            tvStatus.text = "狀態：正在請求通知權限..."
             notifForFloatLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
+        tvStatus.text = "狀態：已取得懸浮權限，正在請求螢幕擷取..."
         requestScreenCapture()
     }
 
     private fun requestScreenCapture() {
-        val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        screenCaptureLauncher.launch(mpm.createScreenCaptureIntent())
+        try {
+            val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            screenCaptureLauncher.launch(mpm.createScreenCaptureIntent())
+        } catch (e: Exception) {
+            tvStatus.text = "無法開啟螢幕擷取授權：${e.message}"
+        }
     }
 
     private fun checkPermissionsAndStart() {
