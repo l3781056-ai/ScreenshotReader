@@ -13,36 +13,44 @@
         android:text="狀態：尚未啟動自動監聽"
         android:textSize="20sp"
         android:gravity="center"
-        android:layout_marginBottom="24dp" />
+        android:layout_marginBottom="20dp" />
 
     <Button
         android:id="@+id/btnToggleService"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="60dp"
         android:text="啟動截圖自動朗讀"
         android:textSize="18sp"
-        android:layout_marginBottom="16dp" />
+        android:layout_marginBottom="12dp" />
+
+    <Button
+        android:id="@+id/btnFloating"
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:text="開啟懸浮窗選朗讀"
+        android:textSize="18sp"
+        android:layout_marginBottom="12dp" />
 
     <Button
         android:id="@+id/btnTakePhoto"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="60dp"
         android:text="拍照直接朗讀"
         android:textSize="18sp"
-        android:layout_marginBottom="16dp" />
+        android:layout_marginBottom="12dp" />
 
     <Button
         android:id="@+id/btnPickImage"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="60dp"
         android:text="手動選一張圖片朗讀"
         android:textSize="18sp"
-        android:layout_marginBottom="16dp" />
+        android:layout_marginBottom="12dp" />
 
     <Button
         android:id="@+id/btnStopSpeech"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="52dp"
         android:text="停止目前語音"
         android:textSize="16sp" />
 </LinearLayout>

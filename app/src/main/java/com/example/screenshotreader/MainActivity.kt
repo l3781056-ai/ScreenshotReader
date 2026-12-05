@@ -1,12 +1,15 @@
 package com.example.screenshotreader
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.widget.TextView
@@ -41,6 +44,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val notifForFloatLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) requestScreenCapture()
+        else Toast.makeText(this, "請允許通知權限以啟動懸浮窗服務", Toast.LENGTH_SHORT).show()
+    }
+
+    private val screenCaptureLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val intent = Intent(this, FloatingReaderService::class.java).apply {
+                putExtra(FloatingReaderService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(FloatingReaderService.EXTRA_DATA, result.data)
+            }
+            ContextCompat.startForegroundService(this, intent)
+            tvStatus.text = "狀態：懸浮「框讀」按鈕已啟動"
+        } else {
+            Toast.makeText(this, "未授權螢幕擷取，無法啟動懸浮窗選", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -61,6 +86,7 @@ class MainActivity : AppCompatActivity() {
 
         tvStatus = findViewById(R.id.tvStatus)
         btnToggle = findViewById(R.id.btnToggleService)
+        val btnFloating = findViewById<Button>(R.id.btnFloating)
         val btnTakePhoto = findViewById<Button>(R.id.btnTakePhoto)
         val btnPick = findViewById<Button>(R.id.btnPickImage)
         val btnStop = findViewById<Button>(R.id.btnStopSpeech)
@@ -98,6 +124,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        btnFloating.setOnClickListener {
+            startFloatingFlow()
+        }
+
         btnTakePhoto.setOnClickListener {
             val file = File(cacheDir, "camera_capture.jpg")
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
@@ -112,7 +142,32 @@ class MainActivity : AppCompatActivity() {
         btnStop.setOnClickListener {
             tts?.stop()
             sendBroadcast(Intent(ScreenshotService.ACTION_STOP_SPEECH).setPackage(packageName))
+            sendBroadcast(Intent(FloatingReaderService.ACTION_STOP_SPEECH).setPackage(packageName))
         }
+    }
+
+    private fun startFloatingFlow() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "請先開啟「顯示在其他應用程式上層」權限", Toast.LENGTH_LONG).show()
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifForFloatLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        requestScreenCapture()
+    }
+
+    private fun requestScreenCapture() {
+        val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        screenCaptureLauncher.launch(mpm.createScreenCaptureIntent())
     }
 
     private fun checkPermissionsAndStart() {
