@@ -364,7 +364,7 @@ class FloatingReaderService : Service() {
             "懸浮窗選朗讀服務",
             NotificationManager.IMPORTANCE_LOW
         )
-        getSystemService(NotificationManager.classjava).createNotificationChannel(channel)
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
     }
 
     private fun buildNotification() = NotificationCompat.Builder(this, CHANNEL_ID)
