@@ -205,6 +205,8 @@ class FloatingReaderService : Service() {
         var touchX = 0f
         var touchY = 0f
         var isDragging = false
+        var isLongPressed = false
+        var longPressRunnable: Runnable? = null
 
         btn.setOnTouchListener { _, event ->
             when (event.action) {
@@ -214,6 +216,16 @@ class FloatingReaderService : Service() {
                     touchX = event.rawX
                     touchY = event.rawY
                     isDragging = false
+                    isLongPressed = false
+                    longPressRunnable = Runnable {
+                        if (!isDragging) {
+                            isLongPressed = true
+                            tts?.stop()
+                            Toast.makeText(this, "已關閉懸浮窗", Toast.LENGTH_SHORT).show()
+                            stopSelf()
+                        }
+                    }
+                    handler.postDelayed(longPressRunnable!!, 650)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -221,6 +233,7 @@ class FloatingReaderService : Service() {
                     val dy = (event.rawY - touchY).toInt()
                     if (abs(dx) > 12 || abs(dy) > 12) {
                         isDragging = true
+                        longPressRunnable?.let { handler.removeCallbacks(it) }
                         params.x = initialX + dx
                         params.y = initialY + dy
                         windowManager.updateViewLayout(btn, params)
@@ -228,19 +241,18 @@ class FloatingReaderService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!isDragging) {
+                    longPressRunnable?.let { handler.removeCallbacks(it) }
+                    if (!isDragging && !isLongPressed) {
                         openSelectionOverlay()
                     }
                     true
                 }
+                MotionEvent.ACTION_CANCEL -> {
+                    longPressRunnable?.let { handler.removeCallbacks(it) }
+                    true
+                }
                 else -> false
             }
-        }
-
-        btn.setOnLongClickListener {
-            tts?.stop()
-            Toast.makeText(this, "已停止語音", Toast.LENGTH_SHORT).show()
-            true
         }
 
         floatingView = btn
