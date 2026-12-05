@@ -147,7 +147,7 @@ class ScreenshotService : Service() {
             val image = InputImage.fromFilePath(this, uri)
             recognizer.process(image)
                 .addOnSuccessListener { result ->
-                    val text = result.text.trim()
+                    val text = TextSortHelper.formatText(result, image.height)
                     if (text.isNotEmpty()) {
                         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ss_${System.currentTimeMillis()}")
                     }
