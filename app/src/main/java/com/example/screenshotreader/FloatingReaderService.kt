@@ -245,7 +245,12 @@ class FloatingReaderService : Service() {
 
         floatingView = btn
         floatingParams = params
-        windowManager.addView(btn, params)
+        try {
+            windowManager.addView(btn, params)
+            Toast.makeText(this, "「框讀」懸浮球已啟動", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "無法顯示懸浮球：${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openSelectionOverlay() {
