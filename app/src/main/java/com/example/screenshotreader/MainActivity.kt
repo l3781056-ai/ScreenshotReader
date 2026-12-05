@@ -14,9 +14,11 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import java.io.File
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -26,6 +28,7 @@ class MainActivity : AppCompatActivity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var isServiceRunning = false
+    private var photoUri: Uri? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -41,7 +44,15 @@ class MainActivity : AppCompatActivity() {
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        uri?.let { recognizeAndSpeak(it) }
+        uri?.let { recognizeAndSpeak(it, filterTopBar = true) }
+    }
+
+    private val takePhotoLauncher = registerForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success: Boolean ->
+        if (success) {
+            photoUri?.let { recognizeAndSpeak(it, filterTopBar = false) }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +61,7 @@ class MainActivity : AppCompatActivity() {
 
         tvStatus = findViewById(R.id.tvStatus)
         btnToggle = findViewById(R.id.btnToggleService)
+        val btnTakePhoto = findViewById<Button>(R.id.btnTakePhoto)
         val btnPick = findViewById<Button>(R.id.btnPickImage)
         val btnStop = findViewById<Button>(R.id.btnStopSpeech)
 
@@ -79,6 +91,13 @@ class MainActivity : AppCompatActivity() {
             } else {
                 checkPermissionsAndStart()
             }
+        }
+
+        btnTakePhoto.setOnClickListener {
+            val file = File(cacheDir, "camera_capture.jpg")
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            photoUri = uri
+            takePhotoLauncher.launch(uri)
         }
 
         btnPick.setOnClickListener {
@@ -145,13 +164,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun recognizeAndSpeak(uri: Uri) {
+    private fun recognizeAndSpeak(uri: Uri, filterTopBar: Boolean) {
         tvStatus.text = "狀態：正在辨識圖片..."
         val image = InputImage.fromFilePath(this, uri)
         val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
         recognizer.process(image)
             .addOnSuccessListener { result ->
-                val text = TextSortHelper.formatText(result, image.height)
+                val text = TextSortHelper.formatText(result, image.height, filterTopBar)
                 if (text.isNotEmpty()) {
                     tvStatus.text = "辨識成功（${text.length}字）：\n${text.take(80)}"
                     speakText(text)

@@ -24,6 +24,14 @@
         android:layout_marginBottom="16dp" />
 
     <Button
+        android:id="@+id/btnTakePhoto"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:text="拍照直接朗讀"
+        android:textSize="18sp"
+        android:layout_marginBottom="16dp" />
+
+    <Button
         android:id="@+id/btnPickImage"
         android:layout_width="match_parent"
         android:layout_height="64dp"
