@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">浩川朗讀</string>
+    <string name="accessibility_service_description">讓浩川朗讀直接讀取螢幕上的文字並進行語音朗讀，不需截圖或錄影。</string>
 </resources>

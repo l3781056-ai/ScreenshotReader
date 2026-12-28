@@ -75,7 +75,7 @@ class FloatingReaderService : Service() {
     private val controlReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                ACTION_STOP_SPEECH -> tts?.stop()
+                ACTION_STOP_SPEECH -> tts?.stop(); ScreenReaderAccessibilityService.stopReading()
                 ACTION_STOP_SERVICE -> stopSelf()
             }
         }
@@ -220,7 +220,7 @@ class FloatingReaderService : Service() {
                     longPressRunnable = Runnable {
                         if (!isDragging) {
                             isLongPressed = true
-                            tts?.stop()
+                            tts?.stop(); ScreenReaderAccessibilityService.stopReading()
                             Toast.makeText(this, "已關閉懸浮窗", Toast.LENGTH_SHORT).show()
                             stopSelf()
                         }
@@ -243,7 +243,7 @@ class FloatingReaderService : Service() {
                 MotionEvent.ACTION_UP -> {
                     longPressRunnable?.let { handler.removeCallbacks(it) }
                     if (!isDragging && !isLongPressed) {
-                        openSelectionOverlay()
+                        if (!ScreenReaderAccessibilityService.readScreenNow()) { openSelectionOverlay() }
                     }
                     true
                 }
@@ -265,7 +265,7 @@ class FloatingReaderService : Service() {
         }
     }
 
-    private fun openSelectionOverlay() {
+    private fun if (!ScreenReaderAccessibilityService.readScreenNow()) { openSelectionOverlay() } {
         if (selectionView != null) return
         floatingView?.visibility = View.GONE
 
