@@ -75,7 +75,7 @@ class FloatingReaderService : Service() {
     private val controlReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                ACTION_STOP_SPEECH -> tts?.stop(); ScreenReaderAccessibilityService.stopReading()
+                ACTION_STOP_SPEECH -> { tts?.stop(); ScreenReaderAccessibilityService.stopReading() }
                 ACTION_STOP_SERVICE -> stopSelf()
             }
         }
