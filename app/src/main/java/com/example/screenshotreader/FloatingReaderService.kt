@@ -265,7 +265,7 @@ class FloatingReaderService : Service() {
         }
     }
 
-    private fun if (!ScreenReaderAccessibilityService.readScreenNow()) { openSelectionOverlay() } {
+    private fun openSelectionOverlay() {
         if (selectionView != null) return
         floatingView?.visibility = View.GONE
 
